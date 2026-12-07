@@ -1,0 +1,17 @@
+[package]
+name = "curator_sieve_core"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Pure Safe Rust core for BM25 + char-trigram TF-IDF exemplar stream sieving, Markdown vault search, and archival note resurfacing."
+
+[lib]
+name = "curator_sieve_core"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "curator-sieve-worker"
+path = "src/main.rs"
+
+[dependencies]
