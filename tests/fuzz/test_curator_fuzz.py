@@ -4,8 +4,8 @@ from __future__ import annotations
 import io
 import json
 
-from curator_bm25_sieve.mcp_server import MAX_STDIN_LINE_BYTES, run_stdio_server
-from curator_bm25_sieve.rust_core.fallback import (
+from bm25_sieve.mcp_server import MAX_STDIN_LINE_BYTES, run_stdio_server
+from bm25_sieve.rust_core.fallback import (
     filter_stream_by_exemplars,
     resurface_doppelganger,
     search_prometheus_vault,

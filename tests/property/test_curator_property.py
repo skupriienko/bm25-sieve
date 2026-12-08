@@ -4,7 +4,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from curator_bm25_sieve import (
+from bm25_sieve import (
     filter_stream_by_exemplars,
     resurface_doppelganger,
     search_prometheus_vault,

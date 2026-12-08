@@ -2,18 +2,18 @@
 
 [project.urls]
 Homepage = "https://skupriienko.github.io/"
-Repository = "https://github.com/skupriienko/curator-bm25-sieve"
+Repository = "https://github.com/skupriienko/bm25-sieve"
 Interactive_Lab = "https://skupriienko.github.io/#ai-lab"
-Issues = "https://github.com/skupriienko/curator-bm25-sieve/issues"
+Issues = "https://github.com/skupriienko/bm25-sieve/issues"
 
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "curator-bm25-sieve"
-version = "1.0.0"
-description = "Zero-dependency BM25 + character-trigram TF-IDF exemplar stream sieve, local Markdown vault search, and age-weighted archival note resurfacer with Pure Safe Rust core, CLI, and MCP server."
+name = "bm25-sieve"
+version = "1.0.1"
+description = "Stop drowning in noisy text streams and unsearchable Markdown vaults—deterministic BM25 + character-trigram exemplar sieve and age-weighted note resurfacer with zero runtime dependencies and a Pure Safe Rust core."
 readme = "README.md"
 authors = [
     { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }
@@ -48,14 +48,14 @@ dev = [
 ]
 
 [project.scripts]
-curator-bm25-sieve = "curator_bm25_sieve.cli:main"
-curator-bm25-sieve-mcp = "curator_bm25_sieve.mcp_server:main"
+bm25-sieve = "bm25_sieve.cli:main"
+bm25-sieve-mcp = "bm25_sieve.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-curator_bm25_sieve = ["py.typed"]
+bm25_sieve = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

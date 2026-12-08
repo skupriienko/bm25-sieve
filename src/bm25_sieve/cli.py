@@ -1,4 +1,4 @@
-"""Command-line interface for curator-bm25-sieve (9 subcommands)."""
+"""Command-line interface for bm25-sieve (9 subcommands)."""
 from __future__ import annotations
 
 import argparse
@@ -31,7 +31,7 @@ def _emit(data: Any, *, as_json: bool = True) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="curator-bm25-sieve",
+        prog="bm25-sieve",
         description="BM25 + char-trigram exemplar sieve, Markdown vault search, and doppelganger resurfacer.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

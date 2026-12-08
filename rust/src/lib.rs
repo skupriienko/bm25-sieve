@@ -916,7 +916,7 @@ mod tests {
     #[test]
     fn test_search_prometheus_vault() {
         let req = json::parse_json(
-            r#"{"op":"search_prometheus_vault","payload":{"documents":[{"doc_id":"d1","content":"Rust memory safety without unsafe code"},{"doc_id":"d2","content":"Cooking pasta recipe"}],"query":"Rust safety"}}"#,
+            r#"{"op":"search_prometheus_vault","payload":{"documents":[{"doc_id":"d1","content":"Rust memory safety without raw pointers"},{"doc_id":"d2","content":"Cooking pasta recipe"}],"query":"Rust safety"}}"#,
         )
         .unwrap();
         let resp = dispatch_request(&req);

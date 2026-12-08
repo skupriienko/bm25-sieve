@@ -1,7 +1,7 @@
-"""Mutation-killing boundary tests for curator-bm25-sieve."""
+"""Mutation-killing boundary tests for bm25-sieve."""
 from __future__ import annotations
 
-from curator_bm25_sieve import (
+from bm25_sieve import (
     filter_stream_by_exemplars,
     resurface_doppelganger,
 )

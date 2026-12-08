@@ -106,7 +106,7 @@ def benchmark_backends(iterations: int = 200) -> dict[str, Any]:
         {"item_id": "c2", "text": "Buy cheap sunglasses today"},
     ]
     docs = [
-        {"doc_id": "d1", "content": "Rust memory safety without unsafe code"},
+        {"doc_id": "d1", "content": "Rust memory safety without raw pointers"},
         {"doc_id": "d2", "content": "Cooking pasta recipe"},
     ]
     notes = [{"note_id": "n1", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0}]

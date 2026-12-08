@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from curator_bm25_sieve import cli, using_rust_backend
-from curator_bm25_sieve.mcp_server import PROTOCOL_VERSION, TOOLS, handle_rpc_request
+from bm25_sieve import cli, using_rust_backend
+from bm25_sieve.mcp_server import PROTOCOL_VERSION, TOOLS, handle_rpc_request
 
 
 def test_rust_worker_binary_is_available() -> None:

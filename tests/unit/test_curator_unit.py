@@ -1,9 +1,9 @@
-"""Unit tests for curator-bm25-sieve."""
+"""Unit tests for bm25-sieve."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from curator_bm25_sieve import (
+from bm25_sieve import (
     audit_curator_bundle,
     filter_stream_by_exemplars,
     resurface_doppelganger,
@@ -28,7 +28,7 @@ def test_filter_stream_by_exemplars_rejects_noise() -> None:
 
 def test_search_prometheus_vault_highlights_snippet() -> None:
     docs = [
-        {"doc_id": "rust.md", "content": "Pure Safe Rust memory safety without unsafe code"},
+        {"doc_id": "rust.md", "content": "Pure Safe Rust memory safety without raw pointers"},
         {"doc_id": "cook.md", "content": "Cooking pasta recipe with basil"},
     ]
     res = search_prometheus_vault(docs, "Rust safety", top_k=5, backend="python")
