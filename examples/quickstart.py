@@ -1,4 +1,5 @@
 """Quickstart example for bm25-sieve."""
+
 from __future__ import annotations
 
 from bm25_sieve import (
@@ -37,13 +38,23 @@ def main() -> None:
     )
     assert search_res["hit_count"] == 1
     assert search_res["hits"][0]["doc_id"] == "rust.md"
-    print("Search top hit:", search_res["hits"][0]["doc_id"], "->", search_res["hits"][0]["snippet"])
+    print(
+        "Search top hit:", search_res["hits"][0]["doc_id"], "->", search_res["hits"][0]["snippet"]
+    )
 
     # 3. Resurface age-weighted archival notes
     resurf_res = resurface_doppelganger(
         notes=[
-            {"note_id": "arch-1", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0},
-            {"note_id": "fresh-1", "content": "BM25 ranking and trigram similarity notes", "age_days": 5.0},
+            {
+                "note_id": "arch-1",
+                "content": "BM25 ranking and trigram similarity notes",
+                "age_days": 90.0,
+            },
+            {
+                "note_id": "fresh-1",
+                "content": "BM25 ranking and trigram similarity notes",
+                "age_days": 5.0,
+            },
         ],
         context_text="BM25 trigram similarity",
         min_age_days=30.0,

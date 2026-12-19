@@ -1,4 +1,5 @@
 """Unit tests for bm25-sieve."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -39,10 +40,16 @@ def test_search_prometheus_vault_highlights_snippet() -> None:
 
 def test_resurface_doppelganger_respects_min_age() -> None:
     notes = [
-        {"note_id": "old", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0},
+        {
+            "note_id": "old",
+            "content": "BM25 ranking and trigram similarity notes",
+            "age_days": 90.0,
+        },
         {"note_id": "new", "content": "BM25 ranking and trigram similarity notes", "age_days": 5.0},
     ]
-    res = resurface_doppelganger(notes, "BM25 trigram similarity", min_age_days=30.0, backend="python")
+    res = resurface_doppelganger(
+        notes, "BM25 trigram similarity", min_age_days=30.0, backend="python"
+    )
     assert res["eligible_count"] == 1
     assert res["resurfaced_count"] == 1
     assert res["resurfaced"][0]["note_id"] == "old"

@@ -1,4 +1,5 @@
 """Integration tests for CLI (9 commands), MCP server (8 tools), and Rust worker."""
+
 from __future__ import annotations
 
 import json
@@ -29,7 +30,12 @@ def test_cli_all_commands(tmp_path: Path) -> None:
 
     rs_file = tmp_path / "resurface.json"
     rs_file.write_text(
-        json.dumps({"notes": [{"note_id": "n1", "content": "Rust guide", "age_days": 60.0}], "context_text": "Rust"}),
+        json.dumps(
+            {
+                "notes": [{"note_id": "n1", "content": "Rust guide", "age_days": 60.0}],
+                "context_text": "Rust",
+            }
+        ),
         encoding="utf-8",
     )
     assert cli.main(["resurface", str(rs_file), "--json"]) == 0
@@ -40,7 +46,15 @@ def test_cli_all_commands(tmp_path: Path) -> None:
 
     aud_file = tmp_path / "audit.json"
     aud_file.write_text(
-        json.dumps({"exemplars": ["Rust"], "candidates": ["Rust"], "documents": [], "query": "Rust", "notes": []}),
+        json.dumps(
+            {
+                "exemplars": ["Rust"],
+                "candidates": ["Rust"],
+                "documents": [],
+                "query": "Rust",
+                "notes": [],
+            }
+        ),
         encoding="utf-8",
     )
     assert cli.main(["audit", str(aud_file), "--json"]) == 0
@@ -63,7 +77,10 @@ def test_mcp_initialize_and_eight_tools(tmp_path: Path) -> None:
         ("curator_search_vault", {"documents": [], "query": "Rust"}),
         ("curator_resurface_doppelganger", {"notes": [], "context_text": "Rust"}),
         ("curator_scan_markdown_vault", {"vault_dir": str(tmp_path), "query": "Rust"}),
-        ("curator_audit_bundle", {"bundle": {"exemplars": [], "candidates": [], "documents": [], "notes": []}}),
+        (
+            "curator_audit_bundle",
+            {"bundle": {"exemplars": [], "candidates": [], "documents": [], "notes": []}},
+        ),
         ("curator_vault_stats", {"vault_dir": str(tmp_path)}),
         ("curator_verify_license", {}),
         ("curator_benchmark", {"iterations": 5}),

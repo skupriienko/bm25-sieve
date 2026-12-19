@@ -1,4 +1,5 @@
 """Command-line interface for bm25-sieve (9 subcommands)."""
+
 from __future__ import annotations
 
 import argparse
@@ -123,7 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stats":
         files = list(args.vault_dir.rglob("*.md")) if args.vault_dir.is_dir() else []
         total_bytes = sum(p.stat().st_size for p in files if p.is_file())
-        _emit({"vault_dir": str(args.vault_dir), "markdown_files": len(files), "total_bytes": total_bytes}, as_json=True)
+        _emit(
+            {
+                "vault_dir": str(args.vault_dir),
+                "markdown_files": len(files),
+                "total_bytes": total_bytes,
+            },
+            as_json=True,
+        )
         return 0
     if args.command == "verify-license":
         _emit(verify_license_token(args.token), as_json=True)

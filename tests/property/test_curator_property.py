@@ -1,4 +1,5 @@
 """Property-based tests (Hypothesis) for invariants and Rust/Python parity."""
+
 from __future__ import annotations
 
 from hypothesis import given, settings
@@ -13,7 +14,13 @@ from bm25_sieve import (
 
 
 @given(
-    cands=st.lists(st.text(alphabet=st.characters(min_codepoint=32, max_codepoint=126), min_size=0, max_size=50), min_size=0, max_size=6),
+    cands=st.lists(
+        st.text(
+            alphabet=st.characters(min_codepoint=32, max_codepoint=126), min_size=0, max_size=50
+        ),
+        min_size=0,
+        max_size=6,
+    ),
 )
 @settings(max_examples=20)
 def test_sieve_invariants_and_parity(cands: list[str]) -> None:
@@ -25,7 +32,9 @@ def test_sieve_invariants_and_parity(cands: list[str]) -> None:
 
 
 @given(
-    query=st.text(alphabet=st.characters(min_codepoint=32, max_codepoint=126), min_size=0, max_size=30),
+    query=st.text(
+        alphabet=st.characters(min_codepoint=32, max_codepoint=126), min_size=0, max_size=30
+    ),
 )
 @settings(max_examples=20)
 def test_vault_and_doppelganger_parity(query: str) -> None:

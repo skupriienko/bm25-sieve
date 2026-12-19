@@ -1,4 +1,5 @@
 """Pure-Python fallback algorithms with exact parity to curator-sieve-worker."""
+
 from __future__ import annotations
 
 import math

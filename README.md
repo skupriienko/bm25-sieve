@@ -55,8 +55,16 @@ print(search_res["hits"])
 
 resurf_res = resurface_doppelganger(
     notes=[
-        {"note_id": "arch-1", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0},
-        {"note_id": "fresh-1", "content": "BM25 ranking and trigram similarity notes", "age_days": 5.0},
+        {
+            "note_id": "arch-1",
+            "content": "BM25 ranking and trigram similarity notes",
+            "age_days": 90.0,
+        },
+        {
+            "note_id": "fresh-1",
+            "content": "BM25 ranking and trigram similarity notes",
+            "age_days": 5.0,
+        },
     ],
     context_text="BM25 trigram similarity",
     min_age_days=30.0,

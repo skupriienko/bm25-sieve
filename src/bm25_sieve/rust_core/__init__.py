@@ -1,4 +1,5 @@
 """Rust-first dispatch layer with exact pure-Python fallback parity."""
+
 from __future__ import annotations
 
 import time
@@ -67,7 +68,9 @@ def search_prometheus_vault_raw(
         "top_k": int(top_k),
     }
     res = _dispatch("search_prometheus_vault", payload, backend)
-    return res if res is not None else fallback.search_prometheus_vault(norm_docs, query, top_k=top_k)
+    return (
+        res if res is not None else fallback.search_prometheus_vault(norm_docs, query, top_k=top_k)
+    )
 
 
 def resurface_doppelganger_raw(
@@ -109,7 +112,9 @@ def benchmark_backends(iterations: int = 200) -> dict[str, Any]:
         {"doc_id": "d1", "content": "Rust memory safety without raw pointers"},
         {"doc_id": "d2", "content": "Cooking pasta recipe"},
     ]
-    notes = [{"note_id": "n1", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0}]
+    notes = [
+        {"note_id": "n1", "content": "BM25 ranking and trigram similarity notes", "age_days": 90.0}
+    ]
 
     t0 = time.perf_counter()
     for _ in range(iters):

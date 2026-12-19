@@ -1,4 +1,5 @@
 """Fuzz and adversarial input resilience tests."""
+
 from __future__ import annotations
 
 import io

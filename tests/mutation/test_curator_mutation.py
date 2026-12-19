@@ -1,4 +1,5 @@
 """Mutation-killing boundary tests for bm25-sieve."""
+
 from __future__ import annotations
 
 from bm25_sieve import (

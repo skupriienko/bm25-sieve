@@ -1,4 +1,5 @@
 """Zero-dependency BM25 + char-trigram exemplar sieve with Pure Safe Rust core."""
+
 from __future__ import annotations
 
 from .engine import (
