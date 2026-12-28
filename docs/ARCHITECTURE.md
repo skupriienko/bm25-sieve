@@ -1,162 +1,110 @@
-# bm25-sieve — Architecture
+# Architecture: bm25-sieve
 
-## Overview
+This document specifies the internal architecture, BM25 + character-trigram TF-IDF exemplar sieve, Markdown vault scanner, age-weighted archival resurfacer, dual-plane Python/Rust parity contract (`curator-sieve-worker`), MCP server (`bm25-sieve-mcp`, `2026-07-28`), and AIAG-VDA FMEA for `bm25-sieve` (`v1.0.2`).
 
-**Stop drowning in noisy text streams and unsearchable Markdown vaults.** `bm25-sieve` delivers deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival note resurfacing—with zero runtime dependencies and a Pure Safe Rust (`#![forbid(unsafe_code)]`) core.
+---
 
-`bm25-sieve` is structured as a deterministic, local-first package exposing a clean Python API, command-line interface, and optional stdio JSON-RPC 2.0 MCP server. All core transformations operate on explicit JSON/typed inputs without hidden network calls or implicit background daemons.
+## 1. Architectural Overview
 
-## High-Level Pipeline
+`bm25-sieve` is a **zero-runtime-dependency Python (`>=3.10`) lexical ranking and vault curation engine** (`dependencies = []` in `pyproject.toml`) accelerated by a Pure Safe Rust (`#![forbid(unsafe_code)]`, zero external crates) line-delimited JSON stdio worker (`curator-sieve-worker`). It replaces vector-database infrastructure for local Markdown search, exemplar stream filtering, and age-weighted note resurfacing.
 
-```text
-+-------------------+     +---------------------+     +----------------------+
-| CLI / MCP / API   | --> | Input Validation &  | --> | Core Deterministic   |
-| (JSON / typed)    |     | Normalization Layer |     | Engine / Algorithms  |
-+-------------------+     +---------------------+     +----------------------+
-                                                                 |
-                                                                 v
-+-------------------+     +---------------------+     +----------------------+
-| Verified Receipt  | <-- | Structured Output   | <-- | Parity / Fallback    |
-| & Exit Status     |     | (JSON / Markdown)   |     | (Rust or Pure Py)    |
-+-------------------+     +---------------------+     +----------------------+
-```
+---
 
-## Module Layout
-
-| Layer | Responsibility | Key Invariant |
-| :--- | :--- | :--- |
-| Input / Models | Parse and validate caller payloads | Reject malformed schemas before execution |
-| Core Engine | Deterministic scoring, analysis, or transformation | Same input always yields identical output |
-| Parity / Native | Optional accelerated backend with pure-Python fallback | Identical semantics with or without native build |
-| CLI Adapter | Human- and script-friendly subcommands | Stable exit codes and machine-readable JSON |
-| MCP Server | Stdio JSON-RPC 2.0 tool exposure | Bounded line framing; no stdout log pollution |
-| Tests & Examples | Unit/contract tests and runnable quickstart | Verified locally via `pytest -q` |
-
-## Safety & Determinism Invariants
-
-1. **No Hidden Side Effects**: Read/analysis commands do not mutate user files outside explicit output paths.
-2. **Bounded Resource Use**: Input sizes and stdio framing are validated before expensive processing.
-3. **Graceful Fallback**: Optional native extensions degrade cleanly to exact-parity pure Python.
-4. **Reproducible Outputs**: Outputs avoid volatile timestamps or random seeds unless explicitly requested.
-5. **Clear Scope Boundaries**: Non-goals and operational limits are documented under `When NOT to Use`.
-
-## AIAG-VDA FMEA (Failure Mode and Effects Analysis)
-
-| ID | Failure Mode | Effect | S | O | D | RPN | Mitigation |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| F1 | Malformed or missing input schema | Runtime exception or invalid result | 6 | 3 | 2 | 36 | Validate types and required fields at entry boundary |
-| F2 | Optional native core unavailable | Acceleration path skipped | 3 | 4 | 1 | 12 | Automatic fallback to exact-parity pure Python |
-| F3 | Oversized payload on CLI/MCP stdio | High memory usage or slow processing | 6 | 2 | 2 | 24 | Enforce bounded payload/line framing |
-| F4 | Empty or boundary input set | Division by zero or empty index error | 5 | 3 | 2 | 30 | Explicit empty-input guards with safe default reports |
-| F5 | Misinterpreted deterministic heuristic | Over-reliance outside tool scope | 4 | 3 | 2 | 24 | Document explicit non-goals in `README.md` |
-| F6 | Downstream parser mismatch | Automation pipeline breaks | 5 | 2 | 2 | 20 | Stable JSON schema keys and unit-tested contracts |
-
-## Deployment & Operational Model
-
-- **Local Development**: `pip install -e . --no-build-isolation --no-deps`
-- **CI / Headless Automation**: Invoke CLI with JSON arguments and check exit code.
-- **Agent / MCP Integration**: Configure stdio server command (`bm25-sieve-mcp` where provided) in MCP client config.
-- **Observability**: Deterministic structured JSON output enables diffing and regression tracking in CI.
-
-## Verification Checklist
-
-- Run `pytest -q` to verify core invariants and edge cases.
-- Run `examples/quickstart.py` (when present) to validate end-to-end API ergonomics.
-- Run `docs/spec.md` cross-checks (when present) for full domain specification alignment.
-- Verify no credentials, absolute local paths, or private data are embedded in outputs.
-
-## References
-
-- Repository README: `README.md`
-- Competitive Analysis: `docs/COMPETITIVE_RESEARCH.md`
-- Domain Specification: `docs/spec.md` (where present)
-
-## Preserved Prior Notes
-
-# bm25-sieve — Architecture
-
-## Overview
-
-**Stop drowning in noisy text streams and unsearchable Markdown vaults.** `bm25-sieve` delivers deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival note resurfacing—with zero runtime dependencies and a Pure Safe Rust (`#![forbid(unsafe_code)]`) core.
-
-`bm25-sieve` is structured as a deterministic, local-first package exposing a clean Python API, command-line interface, and optional stdio JSON-RPC 2.0 MCP server. All core transformations operate on explicit JSON/typed inputs without hidden network calls or implicit background daemons.
-
-## High-Level Pipeline
+## 2. End-to-End Ranking & Curation Pipeline
 
 ```text
-+-------------------+     +---------------------+     +----------------------+
-| CLI / MCP / API   | --> | Input Validation &  | --> | Core Deterministic   |
-| (JSON / typed)    |     | Normalization Layer |     | Engine / Algorithms  |
-+-------------------+     +---------------------+     +----------------------+
-                                                                 |
-                                                                 v
-+-------------------+     +---------------------+     +----------------------+
-| Verified Receipt  | <-- | Structured Output   | <-- | Parity / Fallback    |
-| & Exit Status     |     | (JSON / Markdown)   |     | (Rust or Pure Py)    |
-+-------------------+     +---------------------+     +----------------------+
+  +----------------------------+     +----------------------------+
+  | Exemplars / Queries /      | --> | cli.py (bm25-sieve) /      |
+  | Local *.md Vault / Notes   |     | mcp_server.py (8 tools)    |
+  +----------------------------+     +----------------------------+
+                                                  |
+                                                  v
+                                     +----------------------------+
+                                     | engine.py                  |
+                                     |  - filter_stream_by_       |
+                                     |    exemplars()             |
+                                     |  - search_prometheus_vault |
+                                     |  - scan_markdown_vault()   |
+                                     |  - resurface_doppelganger()|
+                                     +----------------------------+
+                                                  |
+                          +-----------------------+-----------------------+
+                          v                                               v
+          +-------------------------------+               +-------------------------------+
+          | curator-sieve-worker (rust/)  |               | rust_core/fallback.py         |
+          | #![forbid(unsafe_code)]       |               | (1:1 pure-Python parity)      |
+          | line-delimited JSON stdio     |               | CURATOR_DISABLE_RUST=1        |
+          +-------------------------------+               +-------------------------------+
 ```
 
-## Module Layout
+---
 
-| Layer | Responsibility | Key Invariant |
-| :--- | :--- | :--- |
-| Input / Models | Parse and validate caller payloads | Reject malformed schemas before execution |
-| Core Engine | Deterministic scoring, analysis, or transformation | Same input always yields identical output |
-| Parity / Native | Optional accelerated backend with pure-Python fallback | Identical semantics with or without native build |
-| CLI Adapter | Human- and script-friendly subcommands | Stable exit codes and machine-readable JSON |
-| MCP Server | Stdio JSON-RPC 2.0 tool exposure | Bounded line framing; no stdout log pollution |
-| Tests & Examples | Unit/contract tests and runnable quickstart | Verified locally via `pytest -q` |
+## 3. Core Module Responsibilities (`src/bm25_sieve/`)
 
-## Safety & Determinism Invariants
-
-1. **No Hidden Side Effects**: Read/analysis commands do not mutate user files outside explicit output paths.
-2. **Bounded Resource Use**: Input sizes and stdio framing are validated before expensive processing.
-3. **Graceful Fallback**: Optional native extensions degrade cleanly to exact-parity pure Python.
-4. **Reproducible Outputs**: Outputs avoid volatile timestamps or random seeds unless explicitly requested.
-5. **Clear Scope Boundaries**: Non-goals and operational limits are documented under `When NOT to Use`.
-
-## AIAG-VDA FMEA (Failure Mode and Effects Analysis)
-
-| ID | Failure Mode | Effect | S | O | D | RPN | Mitigation |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| F1 | Malformed or missing input schema | Runtime exception or invalid result | 6 | 3 | 2 | 36 | Validate types and required fields at entry boundary |
-| F2 | Optional native core unavailable | Acceleration path skipped | 3 | 4 | 1 | 12 | Automatic fallback to exact-parity pure Python |
-| F3 | Oversized payload on CLI/MCP stdio | High memory usage or slow processing | 6 | 2 | 2 | 24 | Enforce bounded payload/line framing |
-| F4 | Empty or boundary input set | Division by zero or empty index error | 5 | 3 | 2 | 30 | Explicit empty-input guards with safe default reports |
-| F5 | Misinterpreted deterministic heuristic | Over-reliance outside tool scope | 4 | 3 | 2 | 24 | Document explicit non-goals in `README.md` |
-| F6 | Downstream parser mismatch | Automation pipeline breaks | 5 | 2 | 2 | 20 | Stable JSON schema keys and unit-tested contracts |
-
-## Deployment & Operational Model
-
-- **Local Development**: `pip install -e . --no-build-isolation --no-deps`
-- **CI / Headless Automation**: Invoke CLI with JSON arguments and check exit code.
-- **Agent / MCP Integration**: Configure stdio server command (`bm25-sieve-mcp` where provided) in MCP client config.
-- **Observability**: Deterministic structured JSON output enables diffing and regression tracking in CI.
-
-## Verification Checklist
-
-- Run `pytest -q` to verify core invariants and edge cases.
-- Run `examples/quickstart.py` (when present) to validate end-to-end API ergonomics.
-- Run `docs/spec.md` cross-checks (when present) for full domain specification alignment.
-- Verify no credentials, absolute local paths, or private data are embedded in outputs.
-
-## References
-
-- Repository README: `README.md`
-- Competitive Analysis: `docs/COMPETITIVE_RESEARCH.md`
-- Domain Specification: `docs/spec.md` (where present)
-
-## Preserved Prior Notes
-
-# `bm25-sieve` Architecture
-
-## Overview
-
-`bm25-sieve` provides deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival resurfacing, accelerated by `curator-sieve-worker` (`#![forbid(unsafe_code)]`, 0 crates) with exact-parity Python fallback.
-
-## Failure Modes (FMEA)
-
-| Failure Mode | Mitigation |
+| Module | Key Symbols / Responsibility |
 | :--- | :--- |
-| Rust worker unavailable | Set `CURATOR_DISABLE_RUST=1` or automatic Python fallback |
-| Zero token overlap paraphrases | Documented lexical boundary in `When NOT to Use` |
+| `src/bm25_sieve/engine.py` | Public API: `filter_stream_by_exemplars()`, `search_prometheus_vault()`, `scan_markdown_vault()`, `resurface_doppelganger()`, and `using_rust_backend()`. |
+| `src/bm25_sieve/cli.py` | `bm25-sieve` CLI entrypoint supporting `audit`, `benchmark`, `mcp`, `resurface`, `scan-vault`, `search`, `sieve`, `stats`, and `verify-license`. |
+| `src/bm25_sieve/mcp_server.py` | `bm25-sieve-mcp` Stdio JSON-RPC 2.0 server (`2026-07-28`) exposing 8 tools (`curator_filter_stream`, `curator_search_vault`, `curator_resurface_doppelganger`, `curator_scan_markdown_vault`, `curator_audit_bundle`, `curator_vault_stats`, `curator_verify_license`, `curator_benchmark`). |
+| `src/bm25_sieve/rust_core/fallback.py` | Pure-Python exact-parity implementation of BM25 + character-trigram TF-IDF cosine scoring and age-weighted resurfacing. |
+| `rust/src/lib.rs` | Pure Safe Rust (`#![forbid(unsafe_code)]`, zero Cargo crates) stdio worker `curator-sieve-worker`. |
+
+---
+
+## 4. Ranking & Parity Invariants
+
+1. **Zero Vector-DB Drift:** Identical exemplar sets, candidates, and queries return deterministic scores and orderings across runs.
+2. **Subword Resilience:** Combining BM25 with character-trigram TF-IDF cosine scoring handles partial morphological variations and minor typos without external stemmers.
+3. **Age-Weighted Resurfacing:** `resurface_doppelganger()` enforces `min_age_days` before weighting lexical relevance by note age so fresh notes do not crowd out forgotten archival gems.
+4. **1:1 Rust/Python Parity:** Setting `CURATOR_DISABLE_RUST=1` routes all scoring through `rust_core/fallback.py` with identical outputs.
+
+---
+
+## 5. AIAG-VDA Failure Mode & Effects Analysis (FMEA)
+
+| Failure Mode | Potential Effect | Root Cause | Severity | Mitigation | Verification |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Noisy feed buries signal | Missed high-value items | Unranked text stream | Medium | `filter_stream_by_exemplars()` | Unit + fixture tests |
+| Missing Rust worker | Higher latency | Release crate unbuilt | Low | Automatic `fallback.py` routing | `CURATOR_DISABLE_RUST=1` test |
+| Rust/Python score drift | Divergent top-K order | Single-plane edit | High | Shared golden fixtures | CI parity gate |
+| Fresh note drowns archive | Useless resurfacing | Missing age floor | Low | `min_age_days` filter | Resurfacer unit tests |
+| Zero-token query crash | Division by zero | Empty input text | Medium | Guarded scoring denominator | Edge/property tests |
+| Unindexed vault sprawl | Slow per-call scan | Huge multi-million corpus | Medium | Honest scope boundary in README | Doc + benchmark check |
+
+---
+
+## 6. Exit Codes & Integration
+
+| Exit Code | Meaning | Action |
+| :--- | :--- | :--- |
+| `0` | Sieve, search, scan, or resurface succeeded | Consume JSON hits/receipt |
+| `1` | Vault path error or scoring failure | Inspect error message |
+| `2` | Invalid CLI flag or argument | Run `bm25-sieve --help` |
+
+---
+
+## 7. Related Documentation
+
+- [README](../README.md) — overview, quickstart, CLI/MCP, and competitive matrix
+- [Specification](spec.md) — formal specification
+- [Quickstart Example](../examples/quickstart.py) — runnable end-to-end script
+- [Competitive Research](COMPETITIVE_RESEARCH.md) — comparison vs `rank_bm25`, `bm25s`, `Tantivy`, and `SQLite FTS5`
+
+## 8. Operational Constraints
+
+- Local per-call scoring over in-memory or directory corpora: not a distributed cluster search daemon.
+- Lexical/subword only: pair with an embedding model when matching pure paraphrases with zero token or trigram overlap.
+- Licensed under the **MIT** License (`LICENSE`).
+
+## 9. Verification Summary
+
+- Run `pytest -W error` and `mypy src/bm25_sieve` to verify scoring, fallback parity, and strict typing.
+- Run `bm25-sieve benchmark --iterations 200 --json` to measure local Rust vs Python latency.
+- Run `python examples/quickstart.py` to exercise all three core APIs end to end.
+
+## 10. MCP Tool Surface (`2026-07-28`)
+
+- `curator_filter_stream`, `curator_search_vault`, `curator_resurface_doppelganger`, `curator_scan_markdown_vault`
+- `curator_audit_bundle`, `curator_vault_stats`, `curator_verify_license`, `curator_benchmark`
+- Pure-Python fallback stays exercised in CI via `CURATOR_DISABLE_RUST=1`.
+- Refer to `docs/spec.md` for full scoring parameters and exit codes.

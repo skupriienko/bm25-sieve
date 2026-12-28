@@ -18,7 +18,7 @@ cargo build --release --manifest-path rust/Cargo.toml
 
 ## Quickstart
 
-Overview of this section for `bm25-sieve`.
+Run `bm25-sieve` via the Python API, CLI, or MCP server (`2026-07-28`).
 
 ### Python API
 
@@ -113,11 +113,14 @@ See [`docs/spec.md`](docs/spec.md) for the full specification.
 
 ## Competitive Comparison Matrix
 
-| Dimension | Vector Databases | `grep` / Regex | `bm25-sieve` |
-| :--- | :--- | :--- | :--- |
-| Deterministic Lexical + Trigram Ranking | No | No ranking | Yes (BM25 + char-trigram TF-IDF) |
-| Age-Weighted Archival Resurfacing | Custom | No | Built-in (`resurface_doppelganger`) |
-| Safe Rust Zero-Crate Worker | External daemon | N/A | Yes (`curator-sieve-worker`) |
+| Dimension | `bm25-sieve` | `rank_bm25` | `bm25s` | `Tantivy` (`tantivy-py`) | `SQLite FTS5` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Deterministic Lexical + Trigram | Yes (BM25 + 3-gram) | BM25 only | BM25 only | Lucene-like | FTS5 BM25 |
+| Age-Weighted Archival Resurfacer | Built-in (`resurface_doppelganger`) | No | No | Custom | Custom |
+| Local Markdown Vault Scanner | Built-in (`scan_markdown_vault`) | No | No | Schema req. | Custom |
+| Safe Rust Zero-Crate Worker | Yes (`curator-sieve-worker`) | No | No | Rust + PyO3 | C extension |
+| Stdio MCP Server (`2026-07-28`) | 8 tools built-in | No | No | No | No |
+| Runtime Dependencies | `0` (stdlib) | NumPy opt. | NumPy/SciPy | Native wheel | Built-in |
 
 ## When NOT to Use
 

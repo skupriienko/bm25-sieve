@@ -1,161 +1,130 @@
-# bm25-sieve — Competitive Research
+# Competitive Research: bm25-sieve
 
-## Executive Summary
+**Document Type:** BM25 Lexical Search & Local Vault Retrieval Ecosystem Analysis  
+**Target System:** `bm25-sieve` — zero-dependency Python (`>=3.10`) + Pure Safe Rust (`#![forbid(unsafe_code)]`) BM25 + character-trigram TF-IDF exemplar sieve, Markdown vault scanner, and age-weighted archival note resurfacer.
 
-**Stop drowning in noisy text streams and unsearchable Markdown vaults.** `bm25-sieve` delivers deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival note resurfacing—with zero runtime dependencies and a Pure Safe Rust (`#![forbid(unsafe_code)]`) core.
+---
 
-This document evaluates `bm25-sieve` against the three dominant alternative categories engineers actually reach for in practice: heavyweight SaaS/enterprise platforms, general-purpose open-source frameworks, and ad-hoc local scripts. It captures the architectural trade-offs, verification standards, and concrete decision rules for when `bm25-sieve` is the right tool versus when a competitor should be used instead.
+## 1. Executive Summary
 
-## Key Research Findings
+Local-first developers and AI agent workflows frequently need fast, deterministic lexical filtering and Markdown vault search without deploying a vector database or persistent search daemon. Four established options dominate Python lexical search: **`rank_bm25`**, **`bm25s`**, **`Tantivy` (`tantivy-py`)**, and **`SQLite FTS5`**.
 
-1. **Deterministic Local-First Execution Outperforms Opaque Automation**: Modern engineering toolchains such as `uv` (https://docs.astral.sh/uv/) and `ruff` (https://docs.astral.sh/ruff/) demonstrate that predictable, zero-daemon, sub-second local tooling reduces CI flakiness and cognitive overhead compared to heavyweight services.
-2. **Stdio MCP Interoperability Is Now a Baseline Requirement**: Adopting the Model Context Protocol specification (https://modelcontextprotocol.io/specification/) over stdio JSON-RPC 2.0 enables AI agents and editors to invoke tools safely without exposing network ports or managing API keys.
-3. **Explicit Failure Modes Beat Silent Best-Effort Behavior**: Structured FMEA-style risk analysis aligned with AIAG-VDA guidelines and NIST SSDF practices (https://csrc.nist.gov/projects/ssdf) improves reliability for deterministic gates and diagnostic utilities.
-4. **Native-Optional Packaging Maximizes Portability**: Following the PyO3 / maturin pattern (https://pyo3.rs/) — keeping pure-Python fallback parity while supporting optional safe native cores — preserves instant installation across platforms.
-5. **Reader-First Documentation Accelerates Adoption**: High-adoption OSS repositories consistently place problem framing, quickstart commands, competitive matrices, and explicit non-goals above deep reference prose (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes).
+Each excels at core inverted-index or matrix BM25 scoring. `bm25-sieve` occupies the specialized **zero-dependency curation and agent MCP** wedge: combining BM25 + character-trigram TF-IDF exemplar sieving, recursive `*.md` vault search with `<<term>>` snippet highlighting, age-weighted archival resurfacing (`resurface_doppelganger`), an optional zero-crate Safe Rust worker (`curator-sieve-worker`), and an 8-tool Stdio MCP server (`2026-07-28`).
 
-## Competitor Profiles
+---
 
-### 1. Heavyweight SaaS / Enterprise Platforms
-- **Strengths**: Hosted UI, RBAC, SSO, team collaboration, automated backups, and compliance certifications.
-- **Weaknesses**: Recurring license cost, network dependency, vendor lock-in, and poor fit for offline CI or ephemeral agent sandboxes.
+## 2. Key Research Findings
 
-### 2. General-Purpose Open-Source Frameworks
-- **Strengths**: Broad plugin ecosystems, active communities, and rich customization for multi-team deployments.
-- **Weaknesses**: Larger dependency graphs, steeper configuration surface, and overkill when only a single deterministic primitive is needed.
+1. **`bm25s` (~1.9k GitHub stars) accelerates Python BM25 via sparse-matrix vectorization.** Using NumPy/SciPy and optional memory-mapping, it runs orders of magnitude faster than naive pure-Python loops for medium-to-large RAG corpora.
+   - Source: https://github.com/xhluca/bm25s
+2. **`Tantivy` (~16.7k stars core, ~440 for `tantivy-py`) is the Rust equivalent of Apache Lucene.** Exposed to Python via PyO3, it delivers multi-threaded disk-based indexing and boolean/phrase/fuzzy queries for millions of documents.
+   - Sources: https://github.com/quickwit-oss/tantivy , https://github.com/quickwit-oss/tantivy-py
+3. **`rank_bm25` (`dorianbrown/rank_bm25`) remains a widely cited educational baseline.** It offers clean `BM25Okapi`, `BM25L`, and `BM25+` classes with minimal setup, though pure-Python loops slow down on large corpora.
+   - Source: https://github.com/dorianbrown/rank_bm25
+4. **`SQLite FTS5` ships built into Python's standard `sqlite3` module.** It provides zero-extra-dependency full-text search with relational filtering and internal BM25 relevance scoring inside a single file.
+   - Source: https://www.sqlite.org/fts5.html
+5. **Character-trigram TF-IDF complements word-level BM25 on noisy text.** Subword overlap captures typos, compound technical identifiers, and partial stems without requiring language-specific stemming libraries.
+   - Source: https://en.wikipedia.org/wiki/Okapi_BM25
+6. **Age-weighted resurfacing prevents knowledge-vault decay.** Filtering notes by `min_age_days` before scoring surfaces forgotten archival context that recency-biased feeds bury.
+   - Source: https://docs.python.org/3/library/index.html
 
-### 3. Ad-Hoc Internal Scripts
-- **Strengths**: Tailored directly to one team's immediate problem with minimal upfront design.
-- **Weaknesses**: Often lack input validation, reproducible JSON contracts, unit tests, FMEA analysis, or MCP interoperability.
+---
 
-### 4. Manual Engineering Review / Spreadsheets
-- **Strengths**: Flexible human judgment for ambiguous or one-off decisions.
-- **Weaknesses**: Slow, non-reproducible, prone to cognitive bias, and impossible to wire into automated CI gates.
+## 3. Competitor Profiles
 
-## Comparison Matrix
+### 3.1 `bm25s` (`xhluca/bm25s`)
 
-| Dimension | `bm25-sieve` | Heavyweight SaaS | General OSS Framework | Ad-Hoc Scripts | Manual Process |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Deterministic output | Yes | Often opaque | Config-dependent | Variable | No |
-| Local / offline execution | Yes | No (cloud) | Usually | Yes | Yes |
-| Dependency footprint | Minimal / 0 | Hosted | Medium–High | Variable | None |
-| Agent / MCP stdio support | Built-in | REST / plugins | Partial | Custom | None |
-| Setup time | Seconds | Hours–Days | Minutes–Hours | Minutes | None |
-| Auditability & diffs | Pure JSON/text | Export-only | Log-dependent | Low | Low |
-| Multi-user UI / RBAC | No | Yes | Sometimes | No | No |
-| Automated CI suitability | High | API-token req. | High | Low–Medium | None |
+- **Architecture:** Sparse-matrix vectorized BM25 library built on NumPy/SciPy with optional disk memory-mapping.
+- **Strengths:** High Python retrieval throughput, low RAM footprint via mmap, and clean RAG framework integrations (~1.9k stars).
+- **Gaps vs `bm25-sieve`:** Requires NumPy/SciPy; does not bundle a Markdown vault scanner, age-weighted resurfacer, or Stdio MCP server.
+- **Source:** https://github.com/xhluca/bm25s
 
-## Architectural Differentiators
+### 3.2 `Tantivy` / `tantivy-py` (`quickwit-oss`)
 
-- **Zero-Daemon Design**: Runs as a pure library, CLI invocation, or bounded stdio MCP process with no background service to maintain.
-- **Explicit Scope & Non-Goals**: Clearly documents what it does not attempt to replace, avoiding accidental misuse in production pipelines.
-- **Composable Output Contracts**: Machine-readable JSON outputs integrate cleanly with shell pipelines, CI drift gates, and LLM tool loops.
+- **Architecture:** Disk-backed Rust full-text search engine inspired by Apache Lucene with PyO3 bindings.
+- **Strengths:** Handles millions of documents with boolean, phrase, prefix, and fuzzy queries (~16.7k core stars).
+- **Gaps vs `bm25-sieve`:** Requires upfront schema definition and native PyO3 wheel/compilation; no built-in exemplar sieve or MCP server.
+- **Source:** https://github.com/quickwit-oss/tantivy
 
-## When to Choose Competitors Instead
+### 3.3 `rank_bm25` (`dorianbrown/rank_bm25`)
 
-- Choose a **Heavyweight SaaS / Enterprise Platform** when you require multi-user RBAC, SSO, hosted dashboards, SLAs, or mobile notifications.
-- Choose a **General-Purpose OSS Framework** when you need an extensible multi-service orchestrator, distributed queue, or large third-party plugin marketplace.
-- Choose **Ad-Hoc Scripts** only for throwaway one-off migrations that will not be maintained, tested, or reused.
-- Choose **Manual Review** when the decision relies primarily on ambiguous human context, legal negotiation, or clinical judgment.
+- **Architecture:** Lightweight Python implementation of `BM25Okapi`, `BM25L`, and `BM25+`.
+- **Strengths:** Simple readable API ideal for small prototypes and educational experiments.
+- **Gaps vs `bm25-sieve`:** No character-trigram fusion, no Rust worker, no Markdown scanner, and no CLI/MCP server.
+- **Source:** https://github.com/dorianbrown/rank_bm25
 
-## Evaluation Methodology
+### 3.4 `SQLite FTS5`
 
-Each candidate category was scored across eight operational dimensions: determinism, offline execution, dependency footprint, MCP stdio support, setup time, auditability, multi-user UI/RBAC, and automated CI suitability. No fabricated latency or throughput numbers are cited; instead, trade-offs are grounded in documented architectural properties and upstream specifications.
+- **Architecture:** C full-text search virtual table extension built into SQLite / Python `sqlite3`.
+- **Strengths:** Zero extra pip installs; combines SQL `WHERE` filters with `MATCH` queries in one persistent file.
+- **Gaps vs `bm25-sieve`:** Requires managing a SQLite database file; no built-in age-weighted resurfacing, trigram cosine sieve, or MCP server.
+- **Source:** https://www.sqlite.org/fts5.html
 
-## Summary Recommendation
+---
 
-Adopt `bm25-sieve` when you need a small, auditable, zero-daemon primitive that slots directly into local developer workflows, CI checks, or MCP-enabled agent loops. Pair it with or replace it by the alternatives above whenever organizational scale, cloud hosting, or interactive collaboration becomes the primary requirement.
+## 4. Multi-Dimensional Comparison Matrix
 
-## References & Sources
+| Dimension | `bm25-sieve` | `rank_bm25` | `bm25s` | `Tantivy` | `SQLite FTS5` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **BM25 + char-trigram fusion** | Built-in | BM25 only | BM25 only | Fuzzy/BM25 | FTS5 BM25 |
+| **Exemplar stream sieve** | Built-in | Custom | Custom | Custom | Custom |
+| **Age-weighted resurfacer** | Built-in | No | No | Custom | Custom |
+| **Markdown vault scanner** | Built-in | No | No | Schema req. | Custom |
+| **Persistent disk index** | No (per-call) | No | mmap | Yes (Lucene) | Yes (SQLite) |
+| **Safe Rust zero-crate worker** | Yes (stdio) | No | No | Rust + PyO3 | C extension |
+| **Stdio MCP server (`2026-07-28`)** | 8 tools | No | No | No | No |
+| **Runtime dependencies** | `0` (stdlib) | NumPy opt. | NumPy/SciPy | Native wheel | Built-in |
+| **1:1 pure-Python fallback** | Yes | Python only | No | No | C only |
 
-- Astral `uv` documentation: https://docs.astral.sh/uv/
-- Astral `ruff` documentation: https://docs.astral.sh/ruff/
-- Model Context Protocol specification: https://modelcontextprotocol.io/specification/
-- NIST Secure Software Development Framework (SSDF): https://csrc.nist.gov/projects/ssdf
-- PyO3 user guide: https://pyo3.rs/
-- GitHub repository README guidance: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
+---
 
-## Preserved Prior Notes
+## 5. When Competitors Are Strictly Superior
 
-# bm25-sieve — Competitive Research
+- Choose **`Tantivy` (`tantivy-py`)** for multi-million-document persistent disk-indexed search with complex boolean/phrase queries.
+- Choose **`bm25s`** for high-throughput vectorized BM25 inside Python RAG pipelines with memory-mapped indices.
+- Choose **`SQLite FTS5`** when your data already lives in SQLite and needs combined SQL `WHERE` filtering and `MATCH` queries.
+- Choose **`rank_bm25`** for minimal educational examples comparing `BM25Okapi`, `BM25L`, and `BM25+`.
 
-## Executive Summary
+---
 
-**Stop drowning in noisy text streams and unsearchable Markdown vaults.** `bm25-sieve` delivers deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival note resurfacing—with zero runtime dependencies and a Pure Safe Rust (`#![forbid(unsafe_code)]`) core.
+## 6. Hybrid Retrieval Pipeline
 
-This document evaluates `bm25-sieve` against the three dominant alternative categories engineers actually reach for in practice: heavyweight SaaS/enterprise platforms, general-purpose open-source frameworks, and ad-hoc local scripts. It captures the architectural trade-offs, verification standards, and concrete decision rules for when `bm25-sieve` is the right tool versus when a competitor should be used instead.
+1. Use **`bm25-sieve`** for zero-dependency stream filtering, local Markdown vault search, and `bm25-sieve-mcp` agent tools.
+2. Promote growing multi-million-document corpora into **`Tantivy`** or **`SQLite FTS5`** when persistent inverted indices become necessary.
+3. Combine with dense embeddings only when pure zero-overlap paraphrase matching is required.
 
-## Key Research Findings
+---
 
-1. **Deterministic Local-First Execution Outperforms Opaque Automation**: Modern engineering toolchains such as `uv` (https://docs.astral.sh/uv/) and `ruff` (https://docs.astral.sh/ruff/) demonstrate that predictable, zero-daemon, sub-second local tooling reduces CI flakiness and cognitive overhead compared to heavyweight services.
-2. **Stdio MCP Interoperability Is Now a Baseline Requirement**: Adopting the Model Context Protocol specification (https://modelcontextprotocol.io/specification/) over stdio JSON-RPC 2.0 enables AI agents and editors to invoke tools safely without exposing network ports or managing API keys.
-3. **Explicit Failure Modes Beat Silent Best-Effort Behavior**: Structured FMEA-style risk analysis aligned with AIAG-VDA guidelines and NIST SSDF practices (https://csrc.nist.gov/projects/ssdf) improves reliability for deterministic gates and diagnostic utilities.
-4. **Native-Optional Packaging Maximizes Portability**: Following the PyO3 / maturin pattern (https://pyo3.rs/) — keeping pure-Python fallback parity while supporting optional safe native cores — preserves instant installation across platforms.
-5. **Reader-First Documentation Accelerates Adoption**: High-adoption OSS repositories consistently place problem framing, quickstart commands, competitive matrices, and explicit non-goals above deep reference prose (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes).
+## 7. Verification & Benchmark Posture
 
-## Competitor Profiles
+`bm25-sieve` publishes no fabricated competitor benchmarks. Local checks verify exact parity between `curator-sieve-worker` and `CURATOR_DISABLE_RUST=1` Python fallback via `bm25-sieve benchmark --iterations 200 --json`.
 
-### 1. Heavyweight SaaS / Enterprise Platforms
-- **Strengths**: Hosted UI, RBAC, SSO, team collaboration, automated backups, and compliance certifications.
-- **Weaknesses**: Recurring license cost, network dependency, vendor lock-in, and poor fit for offline CI or ephemeral agent sandboxes.
+---
 
-### 2. General-Purpose Open-Source Frameworks
-- **Strengths**: Broad plugin ecosystems, active communities, and rich customization for multi-team deployments.
-- **Weaknesses**: Larger dependency graphs, steeper configuration surface, and overkill when only a single deterministic primitive is needed.
+## 8. Verified Primary Sources
 
-### 3. Ad-Hoc Internal Scripts
-- **Strengths**: Tailored directly to one team's immediate problem with minimal upfront design.
-- **Weaknesses**: Often lack input validation, reproducible JSON contracts, unit tests, FMEA analysis, or MCP interoperability.
+- https://github.com/xhluca/bm25s
+- https://github.com/quickwit-oss/tantivy
+- https://github.com/quickwit-oss/tantivy-py
+- https://github.com/dorianbrown/rank_bm25
+- https://www.sqlite.org/fts5.html
+- https://en.wikipedia.org/wiki/Okapi_BM25
 
-### 4. Manual Engineering Review / Spreadsheets
-- **Strengths**: Flexible human judgment for ambiguous or one-off decisions.
-- **Weaknesses**: Slow, non-reproducible, prone to cognitive bias, and impossible to wire into automated CI gates.
+---
 
-## Comparison Matrix
+## 9. Maintenance & Re-Evaluation Triggers
 
-| Dimension | `bm25-sieve` | Heavyweight SaaS | General OSS Framework | Ad-Hoc Scripts | Manual Process |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Deterministic output | Yes | Often opaque | Config-dependent | Variable | No |
-| Local / offline execution | Yes | No (cloud) | Usually | Yes | Yes |
-| Dependency footprint | Minimal / 0 | Hosted | Medium–High | Variable | None |
-| Agent / MCP stdio support | Built-in | REST / plugins | Partial | Custom | None |
-| Setup time | Seconds | Hours–Days | Minutes–Hours | Minutes | None |
-| Auditability & diffs | Pure JSON/text | Export-only | Log-dependent | Low | Low |
-| Multi-user UI / RBAC | No | Yes | Sometimes | No | No |
-| Automated CI suitability | High | API-token req. | High | Low–Medium | None |
+- Re-evaluate `engine.py` scoring weights if new lightweight zero-dependency subword ranking methods emerge.
+- Keep honest boundary notes that persistent cluster-scale search belongs in **Tantivy** or dedicated search engines.
 
-## Architectural Differentiators
+---
 
-- **Zero-Daemon Design**: Runs as a pure library, CLI invocation, or bounded stdio MCP process with no background service to maintain.
-- **Explicit Scope & Non-Goals**: Clearly documents what it does not attempt to replace, avoiding accidental misuse in production pipelines.
-- **Composable Output Contracts**: Machine-readable JSON outputs integrate cleanly with shell pipelines, CI drift gates, and LLM tool loops.
+## 10. Quick Subcommand Reference
 
-## When to Choose Competitors Instead
-
-- Choose a **Heavyweight SaaS / Enterprise Platform** when you require multi-user RBAC, SSO, hosted dashboards, SLAs, or mobile notifications.
-- Choose a **General-Purpose OSS Framework** when you need an extensible multi-service orchestrator, distributed queue, or large third-party plugin marketplace.
-- Choose **Ad-Hoc Scripts** only for throwaway one-off migrations that will not be maintained, tested, or reused.
-- Choose **Manual Review** when the decision relies primarily on ambiguous human context, legal negotiation, or clinical judgment.
-
-## References & Sources
-
-- Astral `uv` documentation: https://docs.astral.sh/uv/
-- Astral `ruff` documentation: https://docs.astral.sh/ruff/
-- Model Context Protocol specification: https://modelcontextprotocol.io/specification/
-- NIST Secure Software Development Framework (SSDF): https://csrc.nist.gov/projects/ssdf
-- PyO3 user guide: https://pyo3.rs/
-- GitHub repository README guidance: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
-
-## Preserved Prior Notes
-
-# Competitive Research: `bm25-sieve`
-
-## Summary
-
-Modern local-first agent memory pairs lexical BM25 search (e.g., SQLite FTS5) with ranking because pure vector search misses exact identifiers and codes. `bm25-sieve` delivers zero-dependency BM25 + char-trigram TF-IDF with a Safe Rust worker and stdio MCP server.
-
-## Verified Primary Sources
-
-- `modelcontextprotocol/python-sdk` — https://github.com/modelcontextprotocol/python-sdk
-- `FastMCP` — https://gofastmcp.com/
-- `astral-sh/uv` — https://github.com/astral-sh/uv
+| Subcommand | Purpose |
+| :--- | :--- |
+| `bm25-sieve sieve` | Exemplar-based stream filtering |
+| `bm25-sieve scan-vault` | Recursive `*.md` search with `<<term>>` snippets |
+| `bm25-sieve resurface` | Age-weighted archival note resurfacing |
+| `bm25-sieve benchmark` | Safe Rust vs Python fallback timings |
+| `bm25-sieve mcp` | Launch 8-tool Stdio MCP server |
