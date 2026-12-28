@@ -4,8 +4,7 @@
 
 **Stop drowning in noisy text streams and unsearchable Markdown vaults.** `bm25-sieve` delivers deterministic BM25 + character-trigram TF-IDF exemplar filtering, local Markdown vault search, and age-weighted archival note resurfacing—with zero runtime dependencies and a Pure Safe Rust (`#![forbid(unsafe_code)]`) core.
 
-## Why It Exists
-
+## The Problem
 High-volume feeds, agent logs, and personal or team Markdown vaults bury signal under noise. Standing up an embedding pipeline or vector database just to filter text streams or search local notes adds latency, external services, and non-deterministic drift. `bm25-sieve` gives you fast, reproducible lexical and subword ranking in a single zero-dependency Python package backed by an optional Pure Safe Rust stdio worker.
 
 ## Installation
@@ -18,6 +17,8 @@ cargo build --release --manifest-path rust/Cargo.toml
 ```
 
 ## Quickstart
+
+Overview of this section for `bm25-sieve`.
 
 ### Python API
 
@@ -109,6 +110,14 @@ See [`docs/spec.md`](docs/spec.md) for the full specification.
 - **Markdown Vault Scanner & Search (`scan_markdown_vault`, `search_prometheus_vault`)**: Recursively reads `*.md` files from a local directory with `<<term>>` snippet highlighting and no external indexers.
 - **Age-Weighted Archival Resurfacer (`resurface_doppelganger`)**: Filters notes by `min_age_days` and ranks them by lexical relevance weighted by age.
 - **Pure Safe Rust Worker (`rust/src/lib.rs`, `curator-sieve-worker`)**: Persistent line-delimited JSON stdio worker (`#![forbid(unsafe_code)]`, zero crate dependencies) with exact-parity pure-Python fallback (`src/bm25_sieve/rust_core/fallback.py`). Set `CURATOR_DISABLE_RUST=1` to force the Python fallback.
+
+## Competitive Comparison Matrix
+
+| Dimension | Vector Databases | `grep` / Regex | `bm25-sieve` |
+| :--- | :--- | :--- | :--- |
+| Deterministic Lexical + Trigram Ranking | No | No ranking | Yes (BM25 + char-trigram TF-IDF) |
+| Age-Weighted Archival Resurfacing | Custom | No | Built-in (`resurface_doppelganger`) |
+| Safe Rust Zero-Crate Worker | External daemon | N/A | Yes (`curator-sieve-worker`) |
 
 ## When NOT to Use
 
